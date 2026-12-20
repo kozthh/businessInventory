@@ -1,0 +1,12 @@
+.git/
+.github/
+.idea/
+.vscode/
+.ai/
+docs/
+frontend/
+backend/target/
+backend/.idea/
+backend/src/test/
+*.iml
+README.md

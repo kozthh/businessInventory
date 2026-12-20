@@ -5,4 +5,7 @@ target/
 *.iml
 src/test/
 README.md
+.env
+.env.*
+!.env.example
 HELP.md

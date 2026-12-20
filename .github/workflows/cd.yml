@@ -32,7 +32,7 @@ jobs:
         working-directory: backend
 
     env:
-      SPRING_DATA_MONGODB_URI: mongodb://localhost:27017/Shop
+      SPRING_MONGODB_URI: mongodb://localhost:27017/Shop
       SPRING_DOCKER_COMPOSE_LIFECYCLE_MANAGEMENT: none
 
     steps:

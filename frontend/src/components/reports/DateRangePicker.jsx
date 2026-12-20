@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 const MANILA_TIME_ZONE = "Asia/Manila";
+const MAX_RANGE_DAYS = 366;
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function getManilaToday() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -33,6 +35,12 @@ function getThisMonth() {
   return { from: `${to.slice(0, 7)}-01`, to };
 }
 
+function getInclusiveDayCount(from, to) {
+  const fromTime = Date.parse(`${from}T00:00:00Z`);
+  const toTime = Date.parse(`${to}T00:00:00Z`);
+  return Math.floor((toTime - fromTime) / MILLISECONDS_PER_DAY) + 1;
+}
+
 export default function DateRangePicker({ value, onChange }) {
   const [preset, setPreset] = useState("last7days");
   const [customRange, setCustomRange] = useState(value);
@@ -55,7 +63,12 @@ export default function DateRangePicker({ value, onChange }) {
   function updateCustomRange(field, nextValue) {
     const nextRange = { ...customRange, [field]: nextValue };
     setCustomRange(nextRange);
-    if (nextRange.from && nextRange.to && nextRange.from <= nextRange.to) {
+    if (
+      nextRange.from &&
+      nextRange.to &&
+      nextRange.from <= nextRange.to &&
+      getInclusiveDayCount(nextRange.from, nextRange.to) <= MAX_RANGE_DAYS
+    ) {
       onChange(nextRange);
     } else {
       onChange(null);
@@ -66,6 +79,8 @@ export default function DateRangePicker({ value, onChange }) {
     ? "Choose both a start and end date."
     : customRange.from > customRange.to
       ? "The start date must be on or before the end date."
+      : getInclusiveDayCount(customRange.from, customRange.to) > MAX_RANGE_DAYS
+        ? "Choose a range of 366 days or fewer."
       : "";
 
   return (

@@ -1,19 +1,25 @@
 package com.pizza.Shop.service;
 
 import com.pizza.Shop.entity.Product;
+import com.pizza.Shop.entity.RecipeIngredient;
 import com.pizza.Shop.entity.Sale;
 import com.pizza.Shop.entity.SaleItem;
 import com.pizza.Shop.repositories.ProductRepository;
 import com.pizza.Shop.repositories.SaleRepository;
 import com.pizza.Shop.service.dto.CreateSaleRequest;
+import com.pizza.Shop.service.dto.InventoryItemResponse;
+import com.pizza.Shop.service.dto.RemoveStockRequest;
 import com.pizza.Shop.service.dto.SaleResponse;
+import com.pizza.Shop.service.exception.InsufficientStockException;
 import com.pizza.Shop.service.exception.InvalidRequestException;
 import com.pizza.Shop.service.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,10 +28,15 @@ public class SaleService {
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
+    private final InventoryService inventoryService;
 
-    public SaleService(SaleRepository saleRepository, ProductRepository productRepository) {
+    public SaleService(
+            SaleRepository saleRepository,
+            ProductRepository productRepository,
+            InventoryService inventoryService) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
+        this.inventoryService = inventoryService;
     }
 
     /**
@@ -38,6 +49,7 @@ public class SaleService {
         }
 
         List<SaleItem> items = new ArrayList<>();
+        Map<String, BigDecimal> ingredientQuantities = new LinkedHashMap<>();
         BigDecimal totalAmount = BigDecimal.ZERO;
 
         for (com.pizza.Shop.service.dto.SaleLine line : request.lines()) {
@@ -56,6 +68,10 @@ public class SaleService {
             if (!product.isActive()) {
                 throw new InvalidRequestException("Product is not active: " + product.getName());
             }
+            if (product.getRecipe() == null || product.getRecipe().isEmpty()) {
+                throw new InvalidRequestException(
+                        "Product must have a recipe before it can be sold: " + product.getName());
+            }
 
             BigDecimal unitPrice = scaleMoney(product.getPrice());
             SaleItem item = new SaleItem();
@@ -67,15 +83,46 @@ public class SaleService {
 
             totalAmount = totalAmount.add(
                     unitPrice.multiply(BigDecimal.valueOf(line.quantity())));
+
+            for (RecipeIngredient ingredient : product.getRecipe()) {
+                if (ingredient == null
+                        || ingredient.inventoryItemId() == null
+                        || ingredient.inventoryItemId().isBlank()
+                        || ingredient.quantityPerProduct() == null
+                        || ingredient.quantityPerProduct().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalStateException(
+                            "Product recipe is invalid: " + product.getName());
+                }
+                BigDecimal required = ingredient.quantityPerProduct()
+                        .multiply(BigDecimal.valueOf(line.quantity()));
+                ingredientQuantities.merge(
+                        ingredient.inventoryItemId(), required, BigDecimal::add);
+            }
         }
 
-        // TODO: deduct ingredient stock via InventoryService.removeStock once a product-ingredient (recipe) collection exists.
+        for (Map.Entry<String, BigDecimal> entry : ingredientQuantities.entrySet()) {
+            InventoryItemResponse ingredient = inventoryService.getById(ownerId, entry.getKey());
+            if (ingredient.quantity().compareTo(entry.getValue()) < 0) {
+                throw new InsufficientStockException(
+                        "Insufficient stock for " + ingredient.name() + " (" + ingredient.unit()
+                                + "): required " + entry.getValue()
+                                + ", available " + ingredient.quantity());
+            }
+        }
+
         Sale sale = new Sale();
         sale.setOwnerId(ownerId);
         sale.setPaymentMethod(request.paymentMethod());
         sale.setItems(items);
         sale.setTotalAmount(scaleMoney(totalAmount));
-        return SaleResponse.from(saleRepository.save(sale));
+        Sale saved = saleRepository.save(sale);
+        for (Map.Entry<String, BigDecimal> entry : ingredientQuantities.entrySet()) {
+            inventoryService.removeStock(
+                    ownerId,
+                    entry.getKey(),
+                    new RemoveStockRequest(entry.getValue(), "Sale " + saved.getId()));
+        }
+        return SaleResponse.from(saved);
     }
 
     @Transactional(readOnly = true)

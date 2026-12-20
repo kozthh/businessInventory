@@ -12,5 +12,6 @@ WORKDIR /app
 RUN useradd --system --uid 10001 spring
 COPY --from=build /workspace/target/*.jar app.jar
 USER spring
+ENV SPRING_PROFILES_ACTIVE=railway
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

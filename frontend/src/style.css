@@ -456,6 +456,8 @@ td { height: 61px; padding: 8px 16px; color: var(--muted); border-top: 1px solid
 .login-error { display: block; margin: 16px 0 -8px; line-height: 1.5; overflow-wrap: anywhere; }
 .login-divider { display: flex; align-items: center; gap: 12px; margin-top: 24px; color: var(--muted-soft); font-size: 8px; font-weight: 700; letter-spacing: 1.1px; }
 .login-divider::before, .login-divider::after { height: 1px; flex: 1; background: var(--border); content: ""; }
+.login-account-toggle { margin-top: 18px; color: var(--muted); font-size: 11px; text-align: center; }
+.login-account-toggle .text-button { padding: 0; font-size: inherit; }
 .auth-main-footer { position: absolute; right: 20px; bottom: 24px; left: 20px; color: var(--muted-soft); font-size: 9px; text-align: center; }
 .auth-main-footer span { margin: 0 4px; }
 .auth-mobile-brand { display: none; }
@@ -540,6 +542,20 @@ td { height: 61px; padding: 8px 16px; color: var(--muted); border-top: 1px solid
 .sale-manager-select { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .sale-manager-select select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; color: var(--text); background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .sale-manager-status { margin-top: 12px; }
+.sale-recipe-editor { padding: 0 16px 16px; }
+.sale-recipe-editor h3 { color: var(--text-strong); font: 700 14px Manrope, sans-serif; }
+.sale-recipe-editor > p { margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.sale-recipe-list { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.sale-recipe-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.sale-recipe-list li > span { display: grid; gap: 3px; color: var(--text); font-size: 11px; }
+.sale-recipe-list small { color: var(--muted); }
+.sale-recipe-list .text-button { flex: 0 0 auto; }
+.sale-recipe-empty { margin: 12px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.sale-recipe-form { display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: end; gap: 10px; margin-top: 12px; }
+.sale-recipe-form label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: var(--muted); font-size: 10px; font-weight: 600; }
+.sale-recipe-form input, .sale-recipe-form select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; color: var(--text); background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.sale-recipe-form .button { grid-column: 1 / -1; min-height: 40px; }
+.sale-recipe-save { width: 100%; min-height: 42px; margin-top: 12px; }
 .sale-product-form-actions { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sale-product-form-actions .button { min-height: 44px; }
 .button-danger-outline { color: var(--danger); background: var(--surface); border: 1px solid var(--danger); }
@@ -594,6 +610,7 @@ td { height: 61px; padding: 8px 16px; color: var(--muted); border-top: 1px solid
   .search-field { width: 100%; }
   .sale-product-form { grid-template-columns: minmax(0, 1fr) 88px; }
   .sale-create-product-form { grid-template-columns: minmax(0, 1fr) 96px; }
+  .sale-recipe-form { grid-template-columns: minmax(0, 1fr) 88px; }
   .sale-product-manager-actions { align-items: flex-start; flex-direction: column; }
   .sale-order-line { grid-template-columns: minmax(0, 1fr) 56px 32px; gap: 8px; }
   .sale-line-name { grid-area: 1 / 1; }

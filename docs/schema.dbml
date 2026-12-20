@@ -2,34 +2,42 @@ Table users {
   _id ObjectId [pk]
   username string [not null, unique]
   passwordHash string [not null]
-  createdAt date [default: `now()`]
+  tokenVersion int [default: 0]
+  createdAt datetime
 }
 
 Table inventory_items {
   _id ObjectId [pk]
-  name string [not null, unique]
+  ownerId string [not null]
+  name string [not null]
   unit string [not null, note: 'kg, pcs, liters, grams']
   quantity Decimal128 [not null, default: 0]
   reorderLevel Decimal128 [default: 0]
   price Decimal128 [not null]
-  boughtDate date
-  updatedAt date
+  boughtDate datetime
+  updatedAt datetime
+
+  indexes {
+    (ownerId, name) [unique]
+  }
 }
 
 Table stock_movements {
   _id ObjectId [pk]
-  itemId ObjectId [not null]
+  ownerId string [not null]
+  itemId string [not null]
   quantityChange Decimal128 [not null, note: '+ delivery, - used or wasted']
   reason string [not null]
-  createdAt date [default: `now()`]
+  createdAt datetime
 
   indexes {
-    (itemId, createdAt)
+    (ownerId, itemId, createdAt) [note: 'createdAt descending']
   }
 }
 
 Table products {
   _id ObjectId [pk]
+  ownerId string [not null]
   name string [not null]
   price Decimal128 [not null]
   isActive bool [default: true]
@@ -37,18 +45,20 @@ Table products {
 
 Table sales {
   _id ObjectId [pk]
+  ownerId string [not null]
   paymentMethod string [note: 'cash, GCash, etc.']
   items sale_item[] [note: 'embedded array']
   totalAmount Decimal128 [not null]
-  createdAt date [default: `now()`]
+  createdAt datetime
 
   indexes {
+    (ownerId, createdAt)
     createdAt
   }
 }
 
 Table sale_item {
-  productId ObjectId [not null]
+  productId string [not null]
   name string [not null, note: 'copied at time of sale']
   quantity int [not null]
   unitPrice Decimal128 [not null, note: 'copied at time of sale']
@@ -56,5 +66,7 @@ Table sale_item {
   Note: 'EMBEDDED inside sales.items, not a real collection'
 }
 
-Ref: stock_movements.itemId > inventory_items._id
-Ref: sale_item.productId > products._id
+Ref: inventory_items.ownerId > users._id
+Ref: products.ownerId > users._id
+Ref: sales.ownerId > users._id
+Ref: stock_movements.ownerId > users._id

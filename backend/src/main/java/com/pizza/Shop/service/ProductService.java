@@ -1,15 +1,23 @@
 package com.pizza.Shop.service;
 
+import com.pizza.Shop.entity.InventoryItem;
 import com.pizza.Shop.entity.Product;
+import com.pizza.Shop.entity.RecipeIngredient;
+import com.pizza.Shop.repositories.InventoryItemRepository;
 import com.pizza.Shop.repositories.ProductRepository;
 import com.pizza.Shop.service.dto.CreateProductRequest;
 import com.pizza.Shop.service.dto.ProductResponse;
+import com.pizza.Shop.service.dto.RecipeIngredientRequest;
 import com.pizza.Shop.service.dto.UpdateProductRequest;
+import com.pizza.Shop.service.dto.UpdateProductRecipeRequest;
 import com.pizza.Shop.service.exception.InvalidRequestException;
 import com.pizza.Shop.service.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final InventoryItemRepository inventoryItemRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            InventoryItemRepository inventoryItemRepository) {
         this.productRepository = productRepository;
+        this.inventoryItemRepository = inventoryItemRepository;
     }
 
     @Transactional
@@ -47,6 +59,40 @@ public class ProductService {
     public ProductResponse setActive(String ownerId, String id, boolean active) {
         Product product = findProduct(id, ownerId);
         product.setActive(active);
+        return ProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional
+    public ProductResponse updateRecipe(
+            String ownerId, String productId, UpdateProductRecipeRequest request) {
+        if (request.ingredients() == null || request.ingredients().isEmpty()) {
+            throw new InvalidRequestException("A product recipe must contain ingredients");
+        }
+
+        Product product = findProduct(productId, ownerId);
+        Set<String> inventoryItemIds = new HashSet<>();
+        List<RecipeIngredient> recipe = new ArrayList<>();
+        for (RecipeIngredientRequest ingredient : request.ingredients()) {
+            if (ingredient == null
+                    || ingredient.inventoryItemId() == null
+                    || ingredient.inventoryItemId().isBlank()
+                    || ingredient.quantityPerProduct() == null
+                    || ingredient.quantityPerProduct().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new InvalidRequestException("Recipe ingredients must have an item and positive quantity");
+            }
+            if (!inventoryItemIds.add(ingredient.inventoryItemId())) {
+                throw new InvalidRequestException("An inventory item can only appear once in a recipe");
+            }
+
+            InventoryItem inventoryItem = inventoryItemRepository
+                    .findByIdAndOwnerId(ingredient.inventoryItemId(), ownerId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Inventory item not found: " + ingredient.inventoryItemId()));
+            recipe.add(new RecipeIngredient(
+                    inventoryItem.getId(), ingredient.quantityPerProduct()));
+        }
+
+        product.setRecipe(recipe);
         return ProductResponse.from(productRepository.save(product));
     }
 

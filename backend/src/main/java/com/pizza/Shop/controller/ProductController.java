@@ -5,6 +5,7 @@ import com.pizza.Shop.service.UserService;
 import com.pizza.Shop.service.dto.CreateProductRequest;
 import com.pizza.Shop.service.dto.ProductResponse;
 import com.pizza.Shop.service.dto.UpdateProductRequest;
+import com.pizza.Shop.service.dto.UpdateProductRecipeRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -51,6 +52,15 @@ public class ProductController {
                                      @RequestParam boolean active) {
         return productService.setActive(
                 userService.getUserId(authentication.getName()), id, active);
+    }
+
+    @PutMapping("/{id}/recipe")
+    public ProductResponse updateRecipe(
+            Authentication authentication,
+            @PathVariable String id,
+            @Valid @RequestBody UpdateProductRecipeRequest request) {
+        return productService.updateRecipe(
+                userService.getUserId(authentication.getName()), id, request);
     }
 
     @GetMapping("/{id}")

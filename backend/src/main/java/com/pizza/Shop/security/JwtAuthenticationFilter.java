@@ -1,6 +1,8 @@
 package com.pizza.Shop.security;
 
 import com.pizza.Shop.service.UserService;
+import com.pizza.Shop.service.exception.ResourceNotFoundException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,7 +56,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             }
-        } catch (Exception ex) {
+        } catch (JwtException | IllegalArgumentException
+                 | UsernameNotFoundException | ResourceNotFoundException ex) {
             SecurityContextHolder.clearContext();
         }
 

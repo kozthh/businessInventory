@@ -26,8 +26,7 @@ public class Sale {
     private String paymentMethod;
 
     @NotEmpty
-    @Valid
-    private List<SaleItem> items;
+    private List<@Valid SaleItem> items;
 
     @NotNull
     private BigDecimal totalAmount;

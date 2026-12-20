@@ -14,6 +14,16 @@ export interface Product {
   name: string;
   price: number;
   active: boolean;
+  recipe: RecipeIngredient[];
+}
+
+export interface RecipeIngredient {
+  inventoryItemId: string;
+  quantityPerProduct: number;
+}
+
+export interface UpdateProductRecipeRequest {
+  ingredients: RecipeIngredient[];
 }
 
 export interface CreateProductRequest {
@@ -165,6 +175,15 @@ export const authApi = {
       },
       false,
     ),
+  register: (username: string, password: string) =>
+    request<LoginResponse>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      },
+      false,
+    ),
 };
 
 export const accountApi = {
@@ -211,6 +230,11 @@ export const productApi = {
     request<Product>(`/products/${encodeURIComponent(id)}`, {
       method: "PUT",
       body: JSON.stringify(product),
+    }),
+  updateRecipe: (id: string, recipe: UpdateProductRecipeRequest) =>
+    request<Product>(`/products/${encodeURIComponent(id)}/recipe`, {
+      method: "PUT",
+      body: JSON.stringify(recipe),
     }),
   setActive: (id: string, active: boolean) =>
     request<Product>(

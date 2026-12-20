@@ -73,21 +73,30 @@ function LoginScreen({
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (isCreatingWorkspace && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const response = await authApi.login(username.trim(), password);
+      const response = isCreatingWorkspace
+        ? await authApi.register(username.trim(), password)
+        : await authApi.login(username.trim(), password);
       onAuthenticated(response.token, response.username);
     } catch (loginError) {
       setError(
         loginError instanceof Error
           ? loginError.message
-          : "Could not sign in.",
+          : isCreatingWorkspace ? "Could not create your workspace." : "Could not sign in.",
       );
     } finally {
       setIsSubmitting(false);
@@ -146,9 +155,13 @@ function LoginScreen({
               <path d="m9 12 2 2 4-4" />
             </svg>
           </div>
-          <div className="eyebrow">WELCOME BACK</div>
-          <h2>Sign in to Stockroom</h2>
-          <p className="login-subtitle">Enter your owner account details to continue.</p>
+          <div className="eyebrow">{isCreatingWorkspace ? "GET STARTED" : "WELCOME BACK"}</div>
+          <h2>{isCreatingWorkspace ? "Create your workspace" : "Sign in to Stockroom"}</h2>
+          <p className="login-subtitle">
+            {isCreatingWorkspace
+              ? "Create a private workspace for your inventory."
+              : "Enter your owner account details to continue."}
+          </p>
 
           {error && <div className="alert alert-error login-error" role="alert">{error}</div>}
 
@@ -162,6 +175,12 @@ function LoginScreen({
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               disabled={isSubmitting}
+              minLength={isCreatingWorkspace ? 3 : undefined}
+              maxLength={isCreatingWorkspace ? 50 : undefined}
+              pattern={isCreatingWorkspace ? "[A-Za-z0-9][A-Za-z0-9._-]{2,49}" : undefined}
+              title={isCreatingWorkspace
+                ? "Use 3–50 letters, numbers, dots, underscores or hyphens."
+                : undefined}
               required
               autoFocus
             />
@@ -172,19 +191,59 @@ function LoginScreen({
               id="login-password"
               name="password"
               type="password"
-              autoComplete="current-password"
+              autoComplete={isCreatingWorkspace ? "new-password" : "current-password"}
               placeholder="Your password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               disabled={isSubmitting}
+              minLength={isCreatingWorkspace ? 8 : undefined}
+              maxLength={isCreatingWorkspace ? 72 : undefined}
               required
             />
+            {isCreatingWorkspace && (
+              <>
+                <label htmlFor="confirm-password">Confirm password</label>
+                <input
+                  id="confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter your password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  disabled={isSubmitting}
+                  minLength={8}
+                  maxLength={72}
+                  required
+                />
+              </>
+            )}
             <button className="button button-primary login-submit" disabled={isSubmitting}>
-              {isSubmitting ? "Signing in…" : "Sign in"}
+              {isSubmitting
+                ? isCreatingWorkspace ? "Creating workspace…" : "Signing in…"
+                : isCreatingWorkspace ? "Create workspace" : "Sign in"}
               {!isSubmitting && <span aria-hidden="true">→</span>}
             </button>
           </form>
-          <div className="login-divider"><span>SECURE OWNER ACCESS</span></div>
+          <div className="login-divider">
+            <span>{isCreatingWorkspace ? "PRIVATE WORKSPACE" : "SECURE OWNER ACCESS"}</span>
+          </div>
+          <p className="login-account-toggle">
+            {isCreatingWorkspace ? "Already have an account?" : "New to Stockroom?"}{" "}
+            <button
+              type="button"
+              className="text-button"
+              disabled={isSubmitting}
+              onClick={() => {
+                setIsCreatingWorkspace((creating) => !creating);
+                setPassword("");
+                setConfirmPassword("");
+                setError("");
+              }}
+            >
+              {isCreatingWorkspace ? "Sign in" : "Create a workspace"}
+            </button>
+          </p>
         </section>
         <div className="auth-main-footer">Stockroom <span>·</span> Simple, clear inventory management</div>
       </main>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ApiError, productApi, salesApi } from "../api";
-import type { Product, SaleResponse } from "../api";
+import { ApiError, inventoryApi, productApi, salesApi } from "../api";
+import type { InventoryItem, Product, RecipeIngredient, SaleResponse } from "../api";
 
 const moneyFormat = new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -15,8 +15,13 @@ export default function RecordSalePage({
   onUnauthorized?: () => void;
 }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [selectedProductId, setSelectedProductId] = useState("");
   const [managedProductId, setManagedProductId] = useState("");
+  const [recipeDraft, setRecipeDraft] = useState<RecipeIngredient[]>([]);
+  const [recipeInventoryItemId, setRecipeInventoryItemId] = useState("");
+  const [recipeQuantity, setRecipeQuantity] = useState("1");
+  const [isSavingRecipe, setIsSavingRecipe] = useState(false);
   const [productPanel, setProductPanel] = useState<"sale" | "manage">("sale");
   const [productFormMode, setProductFormMode] = useState<"create" | "edit">("create");
   const [newProductName, setNewProductName] = useState("");
@@ -45,21 +50,22 @@ export default function RecordSalePage({
     let active = true;
     setIsLoadingProducts(true);
     setLoadError("");
-    void productApi.listAll()
-      .then((allProducts) => {
+    void Promise.all([productApi.listAll(), inventoryApi.list()])
+      .then(([allProducts, allInventoryItems]) => {
         if (!active) return;
-        const availableProducts = allProducts.filter((product) => product.active);
+        const availableProducts = allProducts.filter(
+          (product) => product.active && (product.recipe?.length ?? 0) > 0,
+        );
+        const currentManagedProduct = allProducts[0];
         setProducts(allProducts);
+        setInventoryItems(allInventoryItems);
+        setRecipeDraft(currentManagedProduct?.recipe ?? []);
         setSelectedProductId((current) => (
           availableProducts.some((product) => product.id === current)
             ? current
             : availableProducts[0]?.id ?? ""
         ));
-        setManagedProductId((current) => (
-          allProducts.some((product) => product.id === current)
-            ? current
-            : allProducts[0]?.id ?? ""
-        ));
+        setManagedProductId(currentManagedProduct?.id ?? "");
         if (availableProducts.length === 0) {
           setProductPanel("manage");
           setProductFormMode("create");
@@ -86,14 +92,21 @@ export default function RecordSalePage({
     };
   }, [reload]);
 
-  const activeProducts = useMemo(
-    () => products.filter((product) => product.active),
+  const sellableProducts = useMemo(
+    () => products.filter((product) => product.active && (product.recipe?.length ?? 0) > 0),
     [products],
   );
   const managedProduct = products.find((product) => product.id === managedProductId);
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
     [products],
+  );
+  const inventoryItemById = useMemo(
+    () => new Map(inventoryItems.map((item) => [item.id, item])),
+    [inventoryItems],
+  );
+  const availableRecipeItems = inventoryItems.filter(
+    (item) => !recipeDraft.some((ingredient) => ingredient.inventoryItemId === item.id),
   );
   const total = useMemo(
     () => lines.reduce((sum, line) => {
@@ -124,10 +137,11 @@ export default function RecordSalePage({
       if (productFormMode === "create") {
         const product = await productApi.create(payload);
         setProducts((current) => [...current, product]);
-        setSelectedProductId(product.id);
+        setSelectedProductId(product.active && (product.recipe?.length ?? 0) > 0 ? product.id : "");
         setManagedProductId(product.id);
+        setRecipeDraft(product.recipe ?? []);
         setProductFormMode("edit");
-        setProductNotice(`${product.name} saved to your products.`);
+        setProductNotice(`${product.name} saved. Add its recipe before recording a sale.`);
       } else if (managedProduct) {
         const product = await productApi.update(managedProduct.id, payload);
         setProducts((current) => current.map((item) => item.id === product.id ? product : item));
@@ -148,6 +162,51 @@ export default function RecordSalePage({
     }
   }
 
+  function addRecipeIngredient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsedQuantity = Number(recipeQuantity);
+    if (!recipeInventoryItemId || !Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
+      return;
+    }
+
+    setRecipeDraft((current) => [
+      ...current,
+      { inventoryItemId: recipeInventoryItemId, quantityPerProduct: parsedQuantity },
+    ]);
+    setRecipeInventoryItemId("");
+    setRecipeQuantity("1");
+  }
+
+  async function saveRecipe() {
+    if (!managedProduct || recipeDraft.length === 0) return;
+
+    setIsSavingRecipe(true);
+    setProductError("");
+    setProductNotice("");
+    try {
+      const updatedProduct = await productApi.updateRecipe(managedProduct.id, {
+        ingredients: recipeDraft,
+      });
+      setProducts((current) => current.map((item) => (
+        item.id === updatedProduct.id ? updatedProduct : item
+      )));
+      setRecipeDraft(updatedProduct.recipe ?? []);
+      setProductNotice(`${updatedProduct.name} recipe saved.`);
+    } catch (error) {
+      setProductError(error instanceof Error ? error.message : "Could not save this recipe.");
+      if (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        !unauthorizedNotified.current
+      ) {
+        unauthorizedNotified.current = true;
+        onUnauthorizedRef.current?.();
+      }
+    } finally {
+      setIsSavingRecipe(false);
+    }
+  }
+
   async function changeProductStatus(product: Product, active: boolean) {
     setIsChangingProductStatus(true);
     setProductError("");
@@ -160,13 +219,17 @@ export default function RecordSalePage({
       if (!active) {
         setLines((current) => current.filter((line) => line.productId !== product.id));
         setSelectedProductId((current) => current === product.id
-          ? activeProducts.find((item) => item.id !== product.id)?.id ?? ""
+          ? sellableProducts.find((item) => item.id !== product.id)?.id ?? ""
           : current);
       } else {
-        setSelectedProductId((current) => current || updatedProduct.id);
+        if ((updatedProduct.recipe?.length ?? 0) > 0) {
+          setSelectedProductId((current) => current || updatedProduct.id);
+        }
       }
       setProductNotice(active
-        ? `${product.name} restored to the sale dropdown.`
+        ? (updatedProduct.recipe?.length ?? 0) > 0
+          ? `${product.name} restored to the sale dropdown.`
+          : `${product.name} restored. Add its recipe before recording a sale.`
         : `${product.name} removed from the sale dropdown. Past sales are unchanged.`);
       setProductFormMode("edit");
       setNewProductName(updatedProduct.name);
@@ -308,6 +371,7 @@ export default function RecordSalePage({
                       const product = products.find((item) => item.id === event.target.value);
                       setNewProductName(product?.name ?? "");
                       setNewProductPrice(product ? String(product.price) : "");
+                      setRecipeDraft(product?.recipe ?? []);
                     }}
                   >
                     {products.map((product) => (
@@ -370,10 +434,91 @@ export default function RecordSalePage({
                   )}
                 </div>
               </form>
+              {managedProduct && productFormMode === "edit" && (
+                <section className="sale-recipe-editor" aria-labelledby="product-recipe-title">
+                  <h3 id="product-recipe-title">Inventory recipe</h3>
+                  <p>
+                    Set the inventory quantity used for one product. Sales deduct these amounts
+                    and are rejected when stock is insufficient.
+                  </p>
+                  {recipeDraft.length > 0 ? (
+                    <ul className="sale-recipe-list">
+                      {recipeDraft.map((ingredient) => {
+                        const item = inventoryItemById.get(ingredient.inventoryItemId);
+                        return (
+                          <li key={ingredient.inventoryItemId}>
+                            <span>
+                              <strong>{item?.name ?? "Unknown inventory item"}</strong>
+                              <small>
+                                {ingredient.quantityPerProduct} {item?.unit ?? ""} per product
+                              </small>
+                            </span>
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`Remove ${item?.name ?? "ingredient"} from recipe`}
+                              onClick={() => setRecipeDraft((current) => current.filter(
+                                (row) => row.inventoryItemId !== ingredient.inventoryItemId,
+                              ))}
+                            >
+                              Remove
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="sale-recipe-empty">No ingredients added. A recipe is required before this product can be sold.</p>
+                  )}
+                  {inventoryItems.length === 0 ? (
+                    <p className="sale-recipe-empty">Add inventory items before creating a recipe.</p>
+                  ) : availableRecipeItems.length > 0 ? (
+                    <form className="sale-recipe-form" onSubmit={addRecipeIngredient}>
+                      <label>
+                        Inventory item
+                        <select
+                          value={recipeInventoryItemId}
+                          onChange={(event) => setRecipeInventoryItemId(event.target.value)}
+                          required
+                        >
+                          <option value="" disabled>Select an item</option>
+                          {availableRecipeItems.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name} ({item.unit})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Quantity per product
+                        <input
+                          type="number"
+                          min="0.000001"
+                          step="any"
+                          value={recipeQuantity}
+                          onChange={(event) => setRecipeQuantity(event.target.value)}
+                          required
+                        />
+                      </label>
+                      <button type="submit" className="button button-secondary">Add ingredient</button>
+                    </form>
+                  ) : (
+                    <p className="sale-recipe-empty">All inventory items are already in this recipe.</p>
+                  )}
+                  <button
+                    type="button"
+                    className="button button-primary sale-recipe-save"
+                    disabled={isSavingRecipe || recipeDraft.length === 0}
+                    onClick={() => void saveRecipe()}
+                  >
+                    {isSavingRecipe ? "Saving recipe…" : "Save recipe"}
+                  </button>
+                </section>
+              )}
             </div>
-          ) : activeProducts.length === 0 ? (
+          ) : sellableProducts.length === 0 ? (
             <div className="sale-builder-empty">
-              No active products are available. Manage products to add one.
+              No active products with recipes are available. Manage products and add a recipe before recording a sale.
             </div>
           ) : (
             <form className="sale-product-form" onSubmit={addProduct}>
@@ -384,7 +529,7 @@ export default function RecordSalePage({
                   onChange={(event) => setSelectedProductId(event.target.value)}
                   required
                 >
-                  {activeProducts.map((product) => (
+                  {sellableProducts.map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.name} — {moneyFormat.format(product.price)}
                     </option>

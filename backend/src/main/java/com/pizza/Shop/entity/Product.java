@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -26,6 +28,8 @@ public class Product {
 
     @Field("isActive")
     private boolean active = true;
+
+    private List<RecipeIngredient> recipe = new ArrayList<>();
 
     public Product() {
     }
@@ -68,5 +72,13 @@ public class Product {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public List<RecipeIngredient> getRecipe() {
+        return recipe;
+    }
+
+    public void setRecipe(List<RecipeIngredient> recipe) {
+        this.recipe = recipe;
     }
 }

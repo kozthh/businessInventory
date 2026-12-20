@@ -45,8 +45,8 @@ class WorkspaceIsolationTest {
     void setUp() {
         inventoryService = new InventoryService(
                 inventoryItemRepository, stockMovementRepository, mongoTemplate);
-        productService = new ProductService(productRepository);
-        saleService = new SaleService(saleRepository, productRepository);
+        productService = new ProductService(productRepository, inventoryItemRepository);
+        saleService = new SaleService(saleRepository, productRepository, inventoryService);
     }
 
     @Test

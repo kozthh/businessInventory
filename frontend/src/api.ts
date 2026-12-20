@@ -129,7 +129,7 @@ async function request<T>(
 
     response = await fetch(`${apiBaseUrl}/api${path}`, {
       ...init,
-      credentials: "include",
+      credentials: "omit",
       headers,
     });
   } catch {

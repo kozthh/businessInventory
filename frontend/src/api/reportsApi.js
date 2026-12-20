@@ -1,6 +1,6 @@
 import { getAuthToken } from "../api";
 
-const apiBase = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
+const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 function requestError(message, status) {
   const error = new Error(message);
@@ -17,7 +17,7 @@ async function getReport(path, query, signal, reportName) {
 
     response = await fetch(`${apiBase}/api/reports/${path}?${query}`, {
       method: "GET",
-      credentials: "include",
+      credentials: "omit",
       headers,
       signal,
     });

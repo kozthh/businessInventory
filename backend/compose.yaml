@@ -1,0 +1,7 @@
+services:
+  mongodb:
+    image: 'mongo:7'
+    environment:
+      - 'MONGO_INITDB_DATABASE=Shop'
+    ports:
+      - '27017:27017'

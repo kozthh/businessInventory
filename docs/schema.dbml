@@ -1,0 +1,60 @@
+Table users {
+  _id ObjectId [pk]
+  username string [not null, unique]
+  passwordHash string [not null]
+  createdAt date [default: `now()`]
+}
+
+Table inventory_items {
+  _id ObjectId [pk]
+  name string [not null, unique]
+  unit string [not null, note: 'kg, pcs, liters, grams']
+  quantity Decimal128 [not null, default: 0]
+  reorderLevel Decimal128 [default: 0]
+  price Decimal128 [not null]
+  boughtDate date
+  updatedAt date
+}
+
+Table stock_movements {
+  _id ObjectId [pk]
+  itemId ObjectId [not null]
+  quantityChange Decimal128 [not null, note: '+ delivery, - used or wasted']
+  reason string [not null]
+  createdAt date [default: `now()`]
+
+  indexes {
+    (itemId, createdAt)
+  }
+}
+
+Table products {
+  _id ObjectId [pk]
+  name string [not null]
+  price Decimal128 [not null]
+  isActive bool [default: true]
+}
+
+Table sales {
+  _id ObjectId [pk]
+  paymentMethod string [note: 'cash, GCash, etc.']
+  items sale_item[] [note: 'embedded array']
+  totalAmount Decimal128 [not null]
+  createdAt date [default: `now()`]
+
+  indexes {
+    createdAt
+  }
+}
+
+Table sale_item {
+  productId ObjectId [not null]
+  name string [not null, note: 'copied at time of sale']
+  quantity int [not null]
+  unitPrice Decimal128 [not null, note: 'copied at time of sale']
+
+  Note: 'EMBEDDED inside sales.items, not a real collection'
+}
+
+Ref: stock_movements.itemId > inventory_items._id
+Ref: sale_item.productId > products._id

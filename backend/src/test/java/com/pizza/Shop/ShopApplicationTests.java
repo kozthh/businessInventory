@@ -6,8 +6,7 @@ import org.junit.jupiter.api.*;
 
 @SpringBootTest(properties = {
 		"spring.mongodb.uri=mongodb://localhost:27017/Shop",
-		"spring.docker.compose.lifecycle-management=none",
-		"spring.docker.compose.skip=true"
+		"spring.docker.compose.lifecycle-management=none"
 })
 class ShopApplicationTests {
 
